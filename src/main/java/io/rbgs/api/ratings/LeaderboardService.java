@@ -140,8 +140,8 @@ public class LeaderboardService {
                        NOT EXISTS (
                            SELECT 1 FROM rbgs.character_identities other
                            JOIN rbgs.accounts owner ON owner.id = other.account_id AND owner.account_status = 'ACTIVE'
-                           WHERE other.id <> ch.id AND lower(other.region) = lower(ch.region)
-                             AND lower(other.realm) = lower(ch.realm) AND lower(other.name) = lower(ch.name)
+                           WHERE other.id <> ch.id AND other.region = ch.region
+                             AND lower(replace(other.name, ' ', '-')) = lower(replace(ch.name, ' ', '-'))
                        ) AS unique_name,
                 """ + APPEARANCE_COLUMNS + """
                 FROM (SELECT count(*) AS entry_count FROM filtered) totals
@@ -187,10 +187,12 @@ public class LeaderboardService {
         var identities = db.query("""
                 SELECT ch.id, ch.account_id FROM rbgs.character_identities ch
                 JOIN rbgs.accounts account ON account.id = ch.account_id AND account.account_status = 'ACTIVE'
-                WHERE lower(ch.region) = lower(?) AND lower(ch.realm) = lower(?) AND lower(ch.name) = lower(?)
+                WHERE ch.region = upper(?)
+                  AND (? OR lower(ch.realm) = lower(?))
+                  AND lower(replace(ch.name, ' ', '-')) = lower(replace(?, ' ', '-'))
                 LIMIT 2
                 """, (row, index) -> new ProfileIdentity(row.getObject("id", UUID.class), row.getObject("account_id", UUID.class)),
-                region, realm, name);
+                "US".equalsIgnoreCase(region) ? "NA" : region, realm == null, realm, name);
         if (identities.size() != 1) throw profileUnavailable();
         return profile(seasonId, identities.getFirst(), publicOnly);
     }

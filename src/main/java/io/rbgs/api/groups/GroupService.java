@@ -390,7 +390,7 @@ public class GroupService {
         if (season == null) blockers.add("SEASON_UNAVAILABLE");
         if (selection == null || character == null) blockers.add("SELECTION_REQUIRED");
         else if (selection.getRatingSubjectType() != season.getRatingSubjectType()
-                || !character.getAccountId().equals(id) || !"WOW_FOREVER".equals(character.getProduct()) || !"EU".equals(character.getRegion())
+                || !character.getAccountId().equals(id) || !"WOW_FOREVER".equals(character.getProduct()) || !group.getRegion().equals(character.getRegion())
                 || (season.getRatingSubjectType() == RatingSubjectType.CHARACTER && character.getSource() != CharacterIdentity.Source.BLIZZARD_VERIFIED)
                 || (season.getRatingSubjectType() == RatingSubjectType.ACCOUNT && character.getSource() != CharacterIdentity.Source.DECLARED))
             blockers.add("SELECTION_INVALID");

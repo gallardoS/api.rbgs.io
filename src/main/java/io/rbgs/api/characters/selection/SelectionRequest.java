@@ -14,5 +14,8 @@ public record SelectionRequest(
     @NotNull UUID companionDeviceId) {
     public record Declaration(
         @NotBlank @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}]+$") String name,
-        @NotBlank @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}]+$") String realm) { }
+        @NotBlank @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}]+$") String realm,
+        @Pattern(regexp = "EU|NA") String region) {
+        public Declaration(String name, String realm) { this(name, realm, null); }
+    }
 }

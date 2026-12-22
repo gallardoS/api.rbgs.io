@@ -252,10 +252,22 @@ class RatingResultsIntegrationTests {
                 .andExpect(status().isNotFound());
         db.update("UPDATE rbgs.character_identities SET name = ? WHERE id = ?", "Player Uno", a.get(1).characterId());
         mvc.perform(get("/api/v1/local/leaderboard/profile")
+                .param("region", "eu").param("name", "player-uno"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Player Uno"));
+        mvc.perform(get("/api/v1/local/leaderboard/profile")
                 .param("region", "eu").param("realm", "fixture").param("name", "player uno"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.season.id").value(season.toString()))
                 .andExpect(jsonPath("$.name").value("Player Uno"));
+        db.update("UPDATE rbgs.character_identities SET region = 'NA' WHERE id = ?", a.get(1).characterId());
+        mvc.perform(get("/api/v1/local/leaderboard/profile")
+                .param("region", "na").param("name", "player-uno"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Player Uno"));
+        mvc.perform(get("/api/v1/local/leaderboard/profile")
+                .param("region", "eu").param("name", "player-uno"))
+                .andExpect(status().isNotFound());
         UUID otherCharacter = characters.saveAndFlush(
                 CharacterIdentity.declared(a.getFirst().accountId(), "UnratedAlt", "Fixture")).getId();
         for (UUID reference : List.of(player, otherCharacter)) {

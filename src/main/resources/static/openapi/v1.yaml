@@ -6,6 +6,34 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /characters/public:
+    get:
+      operationId: getPublicForeverCharacter
+      summary: Read a public Forever Armory character without requiring a season or rated match
+      security: []
+      parameters:
+        - { name: region, in: query, required: true, schema: { type: string, enum: [eu, na, us, EU, NA, US] } }
+        - { name: name, in: query, required: true, schema: { type: string, maxLength: 100 }, description: Full name separated by a space or hyphen. }
+      responses:
+        '200':
+          description: Public character details only
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, region, level]
+                properties:
+                  name: { type: string }
+                  region: { type: string, enum: [EU, NA] }
+                  level: { type: integer, minimum: 1 }
+                  playable_class: { type: [object, 'null'] }
+                  playable_race: { type: [object, 'null'] }
+                  gender: { type: [object, 'null'] }
+        '400': { description: Invalid region or name }
+        '404': { description: Character unavailable in the Armory }
+        '429': { description: Lookup limit reached }
+        '502': { description: Battle.net unavailable }
+        '503': { description: Battle.net client unavailable }
   /leaderboard:
     get:
       operationId: getPublicLeaderboard
@@ -32,7 +60,7 @@ paths:
     get:
       operationId: getPublicLeaderboardProfile
       summary: Read a player's visible ratings and recent results for a season
-      description: Available when public standings are enabled. Profiles require a rated appearance by the requested character in a started public season. Supply either character and season, or region, realm and name with an optional season. Named lookups are case-insensitive and require a unique character identity. The season determines whether results belong to the account or to the character.
+      description: Available when public standings are enabled. Profiles require a rated appearance by the requested character in a started public season. Supply either character and season, or region and full name with an optional season. US and NA are equivalent. Spaces in names may be written as hyphens. The optional realm filter supports legacy links. Named lookups are case-insensitive and require a unique character identity. The season determines whether results belong to the account or to the character.
       security: []
       parameters:
         - { name: season, in: query, schema: { type: string, format: uuid }, description: Required with character. Named lookups default to the latest started season with rated games for the subject. }
@@ -74,7 +102,7 @@ paths:
     get:
       operationId: getLocalLeaderboardProfile
       summary: Read a player's visible ratings and recent results for a season
-      description: Available in the local profile with rating enabled. Supply either character and season, or region, realm and name with an optional season. Named lookups are case-insensitive and require a unique character identity. The season determines whether results belong to the account or to the character.
+      description: Available in the local profile with rating enabled. Supply either character and season, or region and full name with an optional season. US and NA are equivalent. Spaces in names may be written as hyphens. The optional realm filter supports legacy links. Named lookups are case-insensitive and require a unique character identity. The season determines whether results belong to the account or to the character.
       security: []
       parameters:
         - { name: season, in: query, schema: { type: string, format: uuid }, description: Required with character. Named lookups default to the latest started season with rated games for the subject. }
@@ -2425,7 +2453,7 @@ components:
               name: { type: string }
               realm: { type: string }
               region: { type: string }
-              uniqueName: { type: boolean, description: Whether region, realm and name identify a single active character. }
+              uniqueName: { type: boolean, description: Whether region and full name identify a single active character. }
               rating: { type: integer, minimum: 0 }
               wins: { type: integer, minimum: 0 }
               losses: { type: integer, minimum: 0 }
@@ -3040,7 +3068,8 @@ components:
           required: [name, realm]
           properties:
             name: { type: string, minLength: 1, maxLength: 100, description: "Nonblank text without control characters" }
-            realm: { type: string, minLength: 1, maxLength: 100, description: "Provisional declaration uses the selected Classic character realm; not verified Forever ownership" }
+            realm: { type: string, minLength: 1, maxLength: 100, description: "Must match the selected character" }
+            region: { type: string, enum: [EU, NA], description: "Checked against the saved Battle.net character" }
         role: { type: string, enum: [FC, HEALER, DPS] }
         captainConsent: { type: boolean, description: 'SoloQ volunteer priority. False does not prevent automatic captain assignment when the team has no volunteer.' }
     PremadeSelectionRequest:
@@ -3057,14 +3086,16 @@ components:
           required: [name, realm]
           properties:
             name: { type: string, minLength: 1, maxLength: 100, description: "Nonblank text without control characters" }
-            realm: { type: string, minLength: 1, maxLength: 100, description: "Provisional declaration uses the selected Classic character realm; not verified Forever ownership" }
+            realm: { type: string, minLength: 1, maxLength: 100, description: "Must match the selected character" }
+            region: { type: string, enum: [EU, NA], description: "Checked against the saved Battle.net character" }
     SeasonSelection:
       type: object
-      required: [characterId, name, realm, source, ratingSubjectType, ratingSubjectId, role, captainConsent, version, validForSeason]
+      required: [characterId, name, realm, region, source, ratingSubjectType, ratingSubjectId, role, captainConsent, version, validForSeason]
       properties:
         characterId: { type: string, format: uuid, description: "Internal identity; not a Blizzard ID or a game GUID" }
         name: { type: string }
         realm: { type: string }
+        region: { type: string, enum: [EU, NA] }
         source: { type: string, enum: [DECLARED, BLIZZARD_VERIFIED] }
         ratingSubjectType: { type: string, enum: [ACCOUNT, CHARACTER] }
         ratingSubjectId: { type: string, format: uuid, description: "Prospective account or character subject; no rating record is created" }

@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
-@WebMvcTest(HealthController.class)
+@WebMvcTest(controllers = HealthController.class, properties = "rbgs.leaderboard.public-enabled=false")
 @Import(SecurityConfiguration.class)
 class SecurityConfigurationTests {
 

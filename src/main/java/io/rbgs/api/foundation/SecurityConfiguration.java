@@ -11,6 +11,7 @@ import io.rbgs.api.identity.Account;
 import io.rbgs.api.identity.AccountAuthorizationManager;
 import io.rbgs.api.identity.AccountService;
 import io.rbgs.api.ratings.LeaderboardController;
+import io.rbgs.api.characters.PublicCharacterController;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -68,6 +69,7 @@ public class SecurityConfiguration {
                     authorize.requestMatchers(HttpMethod.GET, LeaderboardController.LOCAL_PATH, LeaderboardController.LOCAL_PROFILE_PATH).permitAll();
                 }
             }
+            authorize.requestMatchers(HttpMethod.GET, PublicCharacterController.PATH).permitAll();
             if (environment.getProperty("rbgs.leaderboard.public-enabled", Boolean.class, false)) {
                 authorize.requestMatchers(HttpMethod.GET, LeaderboardController.PATH, LeaderboardController.PROFILE_PATH).permitAll();
             }

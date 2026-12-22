@@ -50,7 +50,7 @@ public class LeaderboardController {
             HttpServletRequest request,
             @RequestParam(required = false) UUID season,
             @RequestParam @Size(min = 1, max = 16) String region,
-            @RequestParam @Size(min = 1, max = 100) String realm,
+            @RequestParam(required = false) @Size(min = 1, max = 100) String realm,
             @RequestParam @Size(min = 1, max = 100) String name) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(leaderboard.namedProfile(season, region, realm, name, publicOnly(request)));

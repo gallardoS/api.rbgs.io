@@ -78,7 +78,8 @@ public class PreseasonQueue implements ApplicationRunner {
     }
 
     private static String selectedClass(CharacterIdentity identity, PlayCharacterService.Selected selected) {
-        if (selected == null || !"profile-forever-eu".equals(selected.namespace())
+        if (selected == null || !("profile-forever-eu".equals(selected.namespace()) || "profile-forever-us".equals(selected.namespace()))
+                || !identity.getRegion().equals(selected.region())
                 || !identity.getName().equals(selected.name()) || !identity.getRealm().equals(selected.realm())) return null;
         var playableClass = selected.character() == null ? null : selected.character().playableClass();
         return playableClass == null || playableClass.name() == null || playableClass.name().isBlank()

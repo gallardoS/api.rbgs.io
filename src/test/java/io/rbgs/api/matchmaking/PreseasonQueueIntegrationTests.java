@@ -54,8 +54,10 @@ class PreseasonQueueIntegrationTests {
     @MockitoBean SelectionSettings settings;
     @MockitoSpyBean PreseasonQueue preseason;
 
-    @Test
-    void publicPreseasonCanRehearseBothQueuesWithoutCreatingAMatchOrChangingRating() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"EU", "NA"})
+    void publicPreseasonCanRehearseBothQueuesWithoutCreatingAMatchOrChangingRating(String region) {
+        String suffix = region.equals("NA") ? "us" : "eu";
         var season = startSeason();
         assertEquals("Preseason", season.getName());
         assertFalse(game.handoffAvailable());
@@ -63,14 +65,14 @@ class PreseasonQueueIntegrationTests {
                 .stream().anyMatch(item -> item.id().equals(season.getId())));
         List<UUID> players = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            var selection = player(i, season, i < 2 ? MatchRole.FC : i < 8 ? MatchRole.HEALER : MatchRole.DPS);
+            var selection = player(i, season, region, i < 2 ? MatchRole.FC : i < 8 ? MatchRole.HEALER : MatchRole.DPS);
             UUID account = selection.getAccountId();
             players.add(account);
             var admission = new SoloQueueService.Admission(season.getId(), season.getVersion(), selection.getVersion());
             if (i == 0) {
-                db.update("UPDATE rbgs.play_characters SET namespace='profile-classicann-eu' WHERE account_id=?", account);
+                db.update("UPDATE rbgs.play_characters SET namespace=? WHERE account_id=?", "profile-classicann-" + suffix, account);
                 assertFalse(solo.enter(account, admission));
-                db.update("UPDATE rbgs.play_characters SET namespace='profile-forever-eu' WHERE account_id=?", account);
+                db.update("UPDATE rbgs.play_characters SET namespace=? WHERE account_id=?", "profile-forever-" + suffix, account);
             }
             assertTrue(solo.enter(account, admission), () -> solo.status(account).blockers().toString());
         }
@@ -87,7 +89,7 @@ class PreseasonQueueIntegrationTests {
         for (int i = 0; i < 20; i += 10) {
             UUID captain = players.get(i);
             var roster = players.subList(i, i + 10);
-            var group = groups.saveAndFlush(new PremadeGroup(captain, "EU"));
+            var group = groups.saveAndFlush(new PremadeGroup(captain, region));
             for (var player : roster) members.saveAndFlush(new GroupMember(player, group.getId()));
             assertTrue(premade.enter(captain, new PremadeQueueService.Admission(group.getId(), group.getRevision())),
                     () -> premade.status(captain).blockers().toString());
@@ -111,7 +113,7 @@ class PreseasonQueueIntegrationTests {
     @Test
     void publicQueueBotsUseNormalRoomsAndReleaseTheirTicketsAndLobbySlots() {
         var season = startSeason();
-        var selection = player(0, season, MatchRole.HEALER);
+        var selection = player(0, season, "EU", MatchRole.HEALER);
         UUID owner = selection.getAccountId();
         db.update("UPDATE rbgs.accounts SET account_role = 'TESTER' WHERE id = ?", owner);
         var admission = new SoloQueueService.Admission(season.getId(), season.getVersion(), selection.getVersion());
@@ -181,10 +183,10 @@ class PreseasonQueueIntegrationTests {
         return season;
     }
 
-    private SeasonSelection player(int index, SeasonEntity season, MatchRole role) {
+    private SeasonSelection player(int index, SeasonEntity season, String region, MatchRole role) {
         UUID account = accounts.upsert("https://preseason-queue-test.example", UUID.randomUUID().toString(), "Player" + index).id();
         String name = "PreseasonPlayer" + index;
-        var character = characters.saveAndFlush(CharacterIdentity.declared(account, name, "Test Realm"));
+        var character = characters.saveAndFlush(CharacterIdentity.declared(account, name, "Test Realm", region));
         UUID device = UUID.randomUUID();
         db.update("""
                 INSERT INTO rbgs.devices(id, account_id, token_hash, created_at, expires_at, granted_scope, last_seen_at)
@@ -192,8 +194,8 @@ class PreseasonQueueIntegrationTests {
                 """, device, account, UUID.randomUUID().toString());
         db.update("""
                 INSERT INTO rbgs.play_characters(account_id, namespace, wow_account_id, realm_id, character_id, region, name, realm)
-                VALUES (?, 'profile-forever-eu', 1, 1, ?, 'EU', ?, 'Test Realm')
-                """, account, index + 1, name);
+                VALUES (?, ?, 1, 1, ?, ?, ?, 'Test Realm')
+                """, account, region.equals("NA") ? "profile-forever-us" : "profile-forever-eu", index + 1, region, name);
         var selection = new SeasonSelection(account, season.getId());
         selection.choose(character.getId(), RatingSubjectType.ACCOUNT, role, false);
         selection.useDevice(device);

@@ -51,7 +51,7 @@ public class SoloQueueEligibility {
         else if(season.getStartedAt()==null||season.getStartedAt().isAfter(now))blockers.add("SEASON_NOT_STARTED");
         var character=player.character();
         if(selection==null||character==null)blockers.add("SELECTION_REQUIRED");
-        else if(selection.getMatchRole()==null||!character.getAccountId().equals(account)||!character.getProduct().equals("WOW_FOREVER")||!character.getRegion().equals("EU")
+        else if(selection.getMatchRole()==null||!character.getAccountId().equals(account)||!character.getProduct().equals("WOW_FOREVER")
                 ||selection.getRatingSubjectType()!=season.getRatingSubjectType()
                 ||season.getRatingSubjectType()==RatingSubjectType.CHARACTER&&character.getSource()!=CharacterIdentity.Source.BLIZZARD_VERIFIED
                 ||season.getRatingSubjectType()==RatingSubjectType.ACCOUNT&&character.getSource()!=CharacterIdentity.Source.DECLARED)
@@ -74,7 +74,7 @@ public class SoloQueueEligibility {
             if(proof!=null && (!account.equals(proof.accountId())||!season.getId().equals(proof.seasonId())
                     ||season.getVersion()!=proof.seasonVersion()||!character.getId().equals(proof.characterId())
                     ||selection.getVersion()!=proof.selectionVersion()||!Objects.equals(selection.getCompanionDeviceId(),proof.deviceId())
-                    ||!"WOW_FOREVER".equals(proof.product())||!"EU".equals(proof.region())
+                    ||!"WOW_FOREVER".equals(proof.product())||!character.getRegion().equals(proof.region())
                     ||proof.observedAt()==null||proof.observedAt().isAfter(now)||proof.observedAt().isBefore(now.minusSeconds(45))
                     ||proof.validUntil()==null||!proof.validUntil().isAfter(now)
                     ||proof.ruleset()==null||proof.ruleset().isBlank()||proof.groupingKey()==null||proof.groupingKey().isBlank()

@@ -25,11 +25,15 @@ public class CharacterIdentity {
     @Column(name = "provider_character_id", length = 100) private String providerCharacterId;
 
     public static CharacterIdentity declared(UUID accountId, String name, String realm) {
+        return declared(accountId, name, realm, "EU");
+    }
+
+    public static CharacterIdentity declared(UUID accountId, String name, String realm, String region) {
         var character = new CharacterIdentity();
         character.id = UUID.randomUUID();
         character.accountId = Objects.requireNonNull(accountId);
         character.product = "WOW_FOREVER";
-        character.region = "EU";
+        character.region = Objects.requireNonNull(region);
         character.source = Source.DECLARED;
         character.name = Objects.requireNonNull(name);
         character.realm = Objects.requireNonNull(realm);

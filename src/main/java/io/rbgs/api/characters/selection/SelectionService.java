@@ -5,6 +5,7 @@ import java.util.UUID;
 import io.rbgs.api.identity.AccountRepository;
 import io.rbgs.api.identity.AccountService;
 import io.rbgs.api.devices.DeviceService;
+import io.rbgs.api.characters.PlayCharacterService;
 import io.rbgs.api.seasons.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class SelectionService {
     private final SelectionSettings settings;
+    private final PlayCharacterService playCharacters;
     private final AccountService accounts;
     private final AccountRepository accountRepository;
     private final SeasonRepository seasons;
@@ -74,14 +76,26 @@ public class SelectionService {
                 throw badRequest("An account season requires a declaration, not a provider character");
             }
             var declaration = request.declaration();
+            var selected = playCharacters.find(accountId);
+            if (selected == null && (declaration.region() != null || "Forever".equalsIgnoreCase(declaration.realm().strip()))) {
+                throw conflict("Select a Battle.net character first");
+            }
+            if (selected != null && (!selected.name().equals(declaration.name().strip())
+                    || !selected.realm().equals(declaration.realm().strip())
+                    || declaration.region() != null && !selected.region().equals(declaration.region()))) {
+                throw conflict("Selected character changed; reload selection");
+            }
+            // Legacy declarations without a saved play character predate regional selection.
+            String region = selected == null ? "EU" : selected.region();
             character = selection == null ? null : identities.findById(selection.getCharacterId()).orElseThrow();
             if (character == null || character.getSource() != CharacterIdentity.Source.DECLARED
+                    || !character.getRegion().equals(region)
                     || !character.getName().equals(declaration.name().strip()) || !character.getRealm().equals(declaration.realm().strip())) {
                 String name = declaration.name().strip();
                 String realm = declaration.realm().strip();
                 character = identities.findFirstByAccountIdAndSourceAndProductAndRegionAndNameAndRealmOrderById(
-                        accountId, CharacterIdentity.Source.DECLARED, "WOW_FOREVER", "EU", name, realm)
-                        .orElseGet(() -> identities.saveAndFlush(CharacterIdentity.declared(accountId, name, realm)));
+                        accountId, CharacterIdentity.Source.DECLARED, "WOW_FOREVER", region, name, realm)
+                        .orElseGet(() -> identities.saveAndFlush(CharacterIdentity.declared(accountId, name, realm, region)));
             }
         } else {
             if (request.characterId() == null || request.declaration() != null) {
@@ -90,7 +104,7 @@ public class SelectionService {
             character = identities.findById(request.characterId())
                     .filter(identity -> identity.getAccountId().equals(accountId)
                             && identity.getSource() == CharacterIdentity.Source.BLIZZARD_VERIFIED
-                            && "WOW_FOREVER".equals(identity.getProduct()) && "EU".equals(identity.getRegion()))
+                            && "WOW_FOREVER".equals(identity.getProduct()))
                     .orElseThrow(() -> badRequest("Character is not associated with this account in Forever"));
             verifier.requireOwnership(accountId, character, authentication);
         }
@@ -115,7 +129,7 @@ public class SelectionService {
                     : character.getSource() == CharacterIdentity.Source.BLIZZARD_VERIFIED);
         UUID subject = selection.getRatingSubjectType() == RatingSubjectType.ACCOUNT
                 ? selection.getAccountId() : character.getId();
-        return new SelectionView(character.getId(), character.getName(), character.getRealm(), character.getSource(),
+        return new SelectionView(character.getId(), character.getName(), character.getRealm(), character.getRegion(), character.getSource(),
                 selection.getRatingSubjectType(), subject, selection.getMatchRole(), selection.isCaptainConsent(),
                 selection.getVersion(), valid);
     }

@@ -26,7 +26,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "rbgs.leaderboard.public-enabled=false")
 @AutoConfigureMockMvc
 class SelectionIntegrationTests {
     @Autowired MockMvc mvc;
@@ -73,6 +73,30 @@ class SelectionIntegrationTests {
         var now = Instant.now();
         var token = new OidcIdToken("fixture", now, now.plusSeconds(300), java.util.Map.of("iss", ISSUER, "sub", subject));
         return new OAuth2AuthenticationToken(new DefaultOidcUser(List.of(() -> "ROLE_USER"), token), List.of(() -> "ROLE_USER"), "battle-net");
+    }
+
+    @Test void armoryLookupIsPublicWhenStandingsAreDisabled() throws Exception {
+        mvc.perform(get("/api/v1/characters/public").param("region", "eu").param("name", "invalid"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void selectionTracksBattleNetRegionEvenWhenBothCharactersHaveTheSameName() throws Exception {
+        db.update("""
+                INSERT INTO rbgs.play_characters(account_id,namespace,wow_account_id,realm_id,character_id,region,name,realm)
+                VALUES (?, 'profile-forever-us', 1, 1, 1, 'NA', 'Twin Name', 'Forever')
+                """, account.id());
+        String body = request("null", "Twin Name").replace("Normal", "Forever");
+        mvc.perform(put("/api/v1/me/selection").with(login()).with(csrf()).contentType("application/json")
+                .content(body.replace("\"Forever\"", "\"Forever\",\"region\":\"EU\"")))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/api/v1/me/selection").with(login()).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.region").value("NA"));
+        var first = service.context(authentication()).selection();
+        db.update("UPDATE rbgs.play_characters SET namespace='profile-forever-eu', region='EU' WHERE account_id=?", account.id());
+        var next = service.savePremade(authentication(), new PremadeSelectionRequest(season.getId(), season.getVersion(),
+                first.version(), null, new SelectionRequest.Declaration("Twin Name", "Forever", "EU"), deviceId));
+        assertEquals("EU", next.region());
+        assertNotEquals(first.characterId(), next.characterId());
     }
 
     @Test void premadeCharacterDefaultsSoloRoleToDpsWithoutRequiringAChoice() throws Exception {
