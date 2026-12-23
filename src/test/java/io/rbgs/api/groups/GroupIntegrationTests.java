@@ -360,7 +360,7 @@ class GroupIntegrationTests {
         var eu = new io.rbgs.api.characters.dto.WowAccountProfile.WowCharacter(70,"Owned EU",
                 new io.rbgs.api.characters.dto.WowAccountProfile.Realm(1,"EU realm","eu-realm"),null,null,null,60,null,null,"profile-classicann-eu",null,null);
         var us = new io.rbgs.api.characters.dto.WowAccountProfile.WowCharacter(70,"Owned NA",
-                new io.rbgs.api.characters.dto.WowAccountProfile.Realm(1,"NA realm","na-realm"),null,null,null,70,null,null,"profile-classicann-us",null,null);
+                new io.rbgs.api.characters.dto.WowAccountProfile.Realm(1,"NA realm","na-realm"),null,null,null,60,null,null,"profile-classicann-us",null,null);
         return new io.rbgs.api.characters.dto.WowAccountProfile(List.of(new io.rbgs.api.characters.dto.WowAccountProfile.WowAccount(7,List.of(eu,us))));
     }
     @Test void playCharacterVerifiesOwnershipWithoutSeasonOrDeviceAndLocksRegionWhileGrouped() {
@@ -378,18 +378,31 @@ class GroupIntegrationTests {
         service.remove(auth(0),group.id(),group.revision(),players.get(0).id());
         assertEquals("EU",playCharacters.save(auth(0),null,eu).region());
     }
-    @Test void foreverLevelOneCanBeSelectedInEuAndNaWhileLobbyRegionStaysFixed() throws Exception {
+    @Test void foreverSelectionRejectsLevelsOtherThanSixty() {
+        var reference = new io.rbgs.api.characters.PlayCharacterService.Reference("profile-forever-eu",7,6856,42);
+        for (int level : List.of(1, 59, 61, 70)) {
+            var character = new io.rbgs.api.characters.dto.WowAccountProfile.WowCharacter(42,"Sw Sw",
+                    new io.rbgs.api.characters.dto.WowAccountProfile.Realm(6856,"Forever",""),
+                    null,null,null,level,null,null,"profile-forever-eu",null,null);
+            when(provider.currentCharacters(any())).thenReturn(new io.rbgs.api.characters.dto.WowAccountProfile(List.of(
+                    new io.rbgs.api.characters.dto.WowAccountProfile.WowAccount(7,List.of(character)))));
+            assertEquals(422, assertThrows(ResponseStatusException.class,
+                    () -> playCharacters.save(auth(0),null,reference)).getStatusCode().value());
+        }
+    }
+
+    @Test void foreverLevelSixtyCanBeSelectedInEuAndNaWhileLobbyRegionStaysFixed() throws Exception {
         var characters = java.util.stream.Stream.of("eu", "us").map(region ->
                 new io.rbgs.api.characters.dto.WowAccountProfile.WowCharacter(42,"Sw Sw",
                         new io.rbgs.api.characters.dto.WowAccountProfile.Realm(6856,"Forever",""),
-                        null,null,null,1,null,null,"profile-forever-"+region,null,null)).toList();
+                        null,null,null,60,null,null,"profile-forever-"+region,null,null)).toList();
         when(provider.currentCharacters(any())).thenReturn(new io.rbgs.api.characters.dto.WowAccountProfile(List.of(
                 new io.rbgs.api.characters.dto.WowAccountProfile.WowAccount(7,characters))));
         var reference="{\"namespace\":\"profile-forever-us\",\"wowAccountId\":7,\"realmId\":6856,\"characterId\":42}";
         mvc.perform(put("/api/v1/me/play-character").with(login(0)).with(oauth2Client("battle-net").principalName(subjects.get(0)))
                 .with(csrf()).contentType("application/json").content(reference)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.region").value("NA")).andExpect(jsonPath("$.name").value("Sw Sw"))
-                .andExpect(jsonPath("$.character.level").value(1));
+                .andExpect(jsonPath("$.character.level").value(60));
         var group = service.create(auth(0));
         var eu = new io.rbgs.api.characters.PlayCharacterService.Reference("profile-forever-eu",7,6856,42);
         conflict(() -> playCharacters.save(auth(0),null,eu));
@@ -451,7 +464,7 @@ class GroupIntegrationTests {
     @Test void avatarPreferenceIsPersistedAndSharedWithPeersIndependentlyOfViewerPreference() throws Exception {
         String sd = "https://render.worldofwarcraft.com/forever-eu/avatar-sd.jpg";
         String hd = "https://render.worldofwarcraft.com/forever-eu/avatar.jpg";
-        var base = profileCatalog("Owned Druid",70,sd).wowAccounts().getFirst().characters().getFirst();
+        var base = profileCatalog("Owned Druid",60,sd).wowAccounts().getFirst().characters().getFirst();
         var character = new io.rbgs.api.characters.dto.WowAccountProfile.WowCharacter(base.id(),base.name(),base.realm(),
                 base.playableClass(),base.playableRace(),base.faction(),base.level(),sd,null,base.namespace(),base.guild(),base.gender(),sd,hd);
         when(provider.currentCharacters(any())).thenReturn(new io.rbgs.api.characters.dto.WowAccountProfile(List.of(
@@ -485,14 +498,14 @@ class GroupIntegrationTests {
     }
 
     @Test void selectedProfileIsSharedOnlyWithLobbyMembersWithoutProviderFanout() throws Exception {
-        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Owned Druid",70,
+        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Owned Druid",60,
             "https://render.worldofwarcraft.com/classicann-eu/character/eu-realm/1/70-avatar.jpg"));
         playCharacters.save(auth(0),null,profileReference());
         var group=join(service.create(auth(0)),0,1);
         clearInvocations(provider);
         mvc.perform(get("/api/v1/me/group").with(login(1))).andExpect(status().isOk())
             .andExpect(jsonPath("$.members[?(@.captain == true)].character.name").value(org.hamcrest.Matchers.contains("Owned Druid")))
-            .andExpect(jsonPath("$.members[?(@.captain == true)].character.level").value(org.hamcrest.Matchers.contains(70)))
+            .andExpect(jsonPath("$.members[?(@.captain == true)].character.level").value(org.hamcrest.Matchers.contains(60)))
             .andExpect(jsonPath("$.members[?(@.captain == true)].character.playable_class.name").value(org.hamcrest.Matchers.contains("Druid")))
             .andExpect(jsonPath("$.members[?(@.captain == true)].character.guild.name").value(org.hamcrest.Matchers.contains("Fixture Guild")))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("wowAccountId"))))
@@ -505,7 +518,7 @@ class GroupIntegrationTests {
         verifyNoInteractions(provider);
     }
     @Test void profileRefreshKeepsSelectionAndRoleAndOnlyNotifiesForChangedData() throws Exception {
-        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Owned Druid",70,null));
+        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Owned Druid",60,null));
         playCharacters.save(auth(0),null,profileReference());
         var group=join(service.create(auth(0)),0,1);
         group=service.displayRole(auth(0),group.id(),0,MatchRole.HEALER);
@@ -515,20 +528,20 @@ class GroupIntegrationTests {
         playCharacters.save(auth(0),null,profileReference());
         assertEquals(before,db.queryForObject("SELECT xmin::text FROM rbgs.play_characters WHERE account_id=?",String.class,players.get(0).id()));
         int count=changes(peer);
-        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Owned Druid",71,null));
+        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Renamed Druid",60,null));
         playCharacters.save(auth(0),null,profileReference());
         await(()->changes(peer)>count);
         var updated=service.own(auth(1));
         var captain=updated.members().stream().filter(GroupService.Member::captain).findFirst().orElseThrow();
-        assertEquals(71,captain.character().level()); assertNull(captain.character().avatarUrl());
+        assertEquals("Renamed Druid",captain.character().name()); assertNull(captain.character().avatarUrl());
         assertEquals(MatchRole.HEALER,captain.role()); assertEquals(group.revision(),updated.revision());
         assertEquals(group.lobbyCode(),updated.lobbyCode());
         when(provider.currentCharacters(any())).thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE));
         assertThrows(ResponseStatusException.class,()->playCharacters.save(auth(0),null,profileReference()));
-        assertEquals(71,playCharacters.find(players.get(0).id()).character().level());
+        assertEquals("Renamed Druid",playCharacters.find(players.get(0).id()).character().name());
     }
     @Test void twoAccountHttpLifecycleSynchronizesInvitesRolesProfilesAndCaptainSuccession() throws Exception {
-        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Captain Druid",70,null));
+        when(provider.currentCharacters(any())).thenReturn(profileCatalog("Captain Druid",60,null));
         playCharacters.save(auth(0),null,profileReference());
         var first=stream(0); var second=stream(1);
         mvc.perform(post("/api/v1/groups").with(login(0)).with(csrf())).andExpect(status().isOk());
