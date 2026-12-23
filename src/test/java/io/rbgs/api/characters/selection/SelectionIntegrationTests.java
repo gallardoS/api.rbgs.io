@@ -76,6 +76,8 @@ class SelectionIntegrationTests {
     }
 
     @Test void armoryLookupIsPublicWhenStandingsAreDisabled() throws Exception {
+        mvc.perform(get("/api/v1/characters/search").param("q", "x"))
+                .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/characters/public").param("region", "eu").param("name", "invalid"))
                 .andExpect(status().isBadRequest());
     }

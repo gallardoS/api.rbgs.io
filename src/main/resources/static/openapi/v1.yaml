@@ -6,6 +6,40 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /characters/search:
+    get:
+      operationId: searchForeverCharacters
+      summary: Find public Forever characters in EU and NA by partial name
+      security: []
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+      responses:
+        '200':
+          description: Up to twelve interleaved regional matches with exact names first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [characters, unavailableRegions]
+                properties:
+                  characters:
+                    type: array
+                    maxItems: 12
+                    items:
+                      type: object
+                      required: [name, region, level, characterClass]
+                      properties:
+                        name: { type: string }
+                        region: { type: string, enum: [EU, NA] }
+                        level: { type: integer }
+                        characterClass: { type: string }
+                  unavailableRegions:
+                    type: array
+                    items: { type: string, enum: [EU, NA] }
+        '400': { description: Invalid search text }
+        '429': { description: Search limit reached }
+        '502': { description: Both regions unavailable }
+        '503': { description: Search is busy }
   /characters/public:
     get:
       operationId: getPublicForeverCharacter
