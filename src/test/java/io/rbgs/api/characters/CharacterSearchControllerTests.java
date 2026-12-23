@@ -14,7 +14,7 @@ class CharacterSearchControllerTests {
                     <div class="Character-name">Lz Lz</div><div class="Character-level"><b>60</b> Priest</div>
                 </a>
                 """;
-        var list = CharacterSearchController.parse(html + html + html.replace("/eu/", "/us/").replace("Lz Lz","Other Name"), "eu");
+        var list = CharacterSearchController.parse(html.replace(">60<", ">59<") + html.replace(">60<", ">61<") + html + html + html.replace("/eu/", "/us/").replace("Lz Lz","Other Name"), "eu");
         assertEquals(List.of(new Suggestion("Lz Lz", "EU", "Priest", 60)), list);
         assertNull(CharacterSearchController.parse("<html>Unavailable</html>", "eu"));
     }

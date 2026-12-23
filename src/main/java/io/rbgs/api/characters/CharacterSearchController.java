@@ -103,6 +103,7 @@ public class CharacterSearchController {
             int level;
             try { level = Integer.parseInt(details.selectFirst("b").text()); }
             catch (NumberFormatException invalid) { continue; }
+            if (level != WowCharacterService.PLAY_LEVEL) continue;
             found.putIfAbsent(fullName.toLowerCase(Locale.ROOT), new Suggestion(fullName,
                     area.equals("eu") ? "EU" : "NA", details.ownText(), level));
             if (found.size() >= LIMIT) break;

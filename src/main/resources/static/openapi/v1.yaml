@@ -9,7 +9,7 @@ paths:
   /characters/search:
     get:
       operationId: searchForeverCharacters
-      summary: Find public Forever characters in EU and NA by partial name
+      summary: Find public level-60 Forever characters in EU and NA by partial name
       security: []
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
@@ -31,7 +31,7 @@ paths:
                       properties:
                         name: { type: string }
                         region: { type: string, enum: [EU, NA] }
-                        level: { type: integer }
+                        level: { type: integer, const: 60 }
                         characterClass: { type: string }
                   unavailableRegions:
                     type: array
@@ -43,7 +43,7 @@ paths:
   /characters/public:
     get:
       operationId: getPublicForeverCharacter
-      summary: Read a public Forever Armory character without requiring a season or rated match
+      summary: Read a public level-60 Forever Armory character without requiring a season or rated match
       security: []
       parameters:
         - { name: region, in: query, required: true, schema: { type: string, enum: [eu, na, us, EU, NA, US] } }
@@ -59,7 +59,7 @@ paths:
                 properties:
                   name: { type: string }
                   region: { type: string, enum: [EU, NA] }
-                  level: { type: integer, minimum: 1 }
+                  level: { type: integer, const: 60 }
                   playable_class: { type: [object, 'null'] }
                   playable_race: { type: [object, 'null'] }
                   gender: { type: [object, 'null'] }
@@ -861,7 +861,7 @@ paths:
       operationId: selectOwnPlayCharacter
       security: [{ webSession: [] }]
       summary: Select an owned Play character and derive its EU/NA region
-      description: Requires CSRF and the current user's Battle.net wow.profile authorization. Accepts only Forever at level 1+. Resolves exactly one complete provider reference from the bounded authenticated character list before starting a database transaction. Names, realms and EU/NA region are server-derived; callers cannot supply a lobby region. Serializes with lobby admission under the account lock. A grouped player may change characters only within the fixed lobby region; leave first to change regions. Identical selections avoid writes and events. Changes notify lobby peers through SSE. Requires neither a season nor a desktop device; competitive selections remain separate.
+      description: Requires CSRF and the current user's Battle.net wow.profile authorization. Accepts only Forever at level 60. Resolves exactly one complete provider reference from the bounded authenticated character list before starting a database transaction. Names, realms and EU/NA region are server-derived; callers cannot supply a lobby region. Serializes with lobby admission under the account lock. A grouped player may change characters only within the fixed lobby region; leave first to change regions. Identical selections avoid writes and events. Changes notify lobby peers through SSE. Requires neither a season nor a desktop device; competitive selections remain separate.
       requestBody:
         required: true
         content:
@@ -877,7 +877,7 @@ paths:
         '401': { description: Sign in or renew Battle.net authorization }
         '403': { description: Account, CSRF or wow.profile permission unavailable }
         '409': { description: Character belongs to another lobby region; existing selection is retained }
-        '422': { description: Reference does not resolve to exactly one owned Forever level-1+ character }
+        '422': { description: Reference does not resolve to exactly one owned Forever level-60 character }
         '502': { description: Blizzard unavailable }
         '504': { description: Character lookup timed out }
   /me/group-events:
@@ -2332,7 +2332,7 @@ paths:
     get:
       operationId: getCurrentUserCharacters
       summary: Get the authenticated user's WoW Forever characters in EU and North America
-      description: Requires a Battle.net session with wow.profile permission. Queries only Forever in both EU (eu.api.blizzard.com, en_GB) and NA (us.api.blizzard.com, en_US) with the user token. Uses profile-forever-eu and profile-forever-us and includes level 1 and above. Characters within each regional account are ordered by descending level, then name and ID. Classic and retail are never queried for this list. Forever name is normalized to first name plus surname, and realm.id comes from the authenticated protected-character reference; realm.name is Forever and realm.slug is empty because the provider returns neither a realm object nor a ruleset. Optional profile/media requests use the Forever regional name route without a realm segment; unavailable details preserve the owned list. Preserves each regional WoW account. Account IDs may coincide across regions; identity includes namespace, WoW account, realm and character IDs. A missing profile (404) does not hide the other branches or region; other provider failures do not return a partial list. Never returns tokens.
+      description: Requires a Battle.net session with wow.profile permission. Queries only Forever in both EU (eu.api.blizzard.com, en_GB) and NA (us.api.blizzard.com, en_US) with the user token. Uses profile-forever-eu and profile-forever-us and includes only level 60. Characters within each regional account are ordered by descending level, then name and ID. Classic and retail are never queried for this list. Forever name is normalized to first name plus surname, and realm.id comes from the authenticated protected-character reference; realm.name is Forever and realm.slug is empty because the provider returns neither a realm object nor a ruleset. Optional profile/media requests use the Forever regional name route without a realm segment; unavailable details preserve the owned list. Preserves each regional WoW account. Account IDs may coincide across regions; identity includes namespace, WoW account, realm and character IDs. A missing profile (404) does not hide the other branches or region; other provider failures do not return a partial list. Never returns tokens.
       responses:
         '200':
           description: WoW accounts and their owned characters
@@ -3178,7 +3178,7 @@ components:
         namespace:
           type: string
           enum: [profile-classic1x-eu, profile-classic-eu, profile-classic1x-us, profile-classic-us, profile-classicann-eu, profile-classicann-us, profile-forever-eu, profile-forever-us]
-          description: Source branch and region, part of identity alongside account/realm/character IDs. Play includes only Forever at level 1+. A display preference does not establish competitive eligibility. The web displays us as NA.
+          description: Source branch and region, part of identity alongside account/realm/character IDs. Play includes only Forever at level 60. A display preference does not establish competitive eligibility. The web displays us as NA.
         avatarUrl:
           type: [string, 'null']
           format: uri
@@ -3203,7 +3203,7 @@ components:
         level:
           type: integer
           minimum: 1
-          description: Forever includes level 1 and above. The separate moderator Anniversary test picker retains its existing level-1 minimum. No battleground eligibility is asserted.
+          description: Forever includes only level 60. Separate moderator test pickers retain their level-1 minimum. No battleground eligibility is asserted.
         realm:
           type: object
           properties:

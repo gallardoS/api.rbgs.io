@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class WowCharacterService {
+    static final int PLAY_LEVEL = 60;
     private final WowCharacterLoader loader;
     private final Duration loadTimeout;
 

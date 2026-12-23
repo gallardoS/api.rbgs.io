@@ -75,34 +75,34 @@ public class WowCharacterLoader {
 
     @Cacheable(cacheNames = "wowCharacters", key = "#key", sync = true)
     public WowAccountProfile loadCharacters(WowCharacterService.CacheKey key, String token, long deadline) {
-        return loadCharacters(token, deadline, FOREVER_NAMESPACES, 1);
+        return loadCharacters(token, deadline, FOREVER_NAMESPACES, level -> level == WowCharacterService.PLAY_LEVEL);
     }
 
     @Cacheable(cacheNames = "wowCharacters", key = "{#key, 'TBC_ANNIVERSARY_TEST'}", sync = true)
     public WowAccountProfile loadAnniversaryTestCharacters(WowCharacterService.CacheKey key, String token, long deadline) {
-        return loadCharacters(token, deadline, List.of("profile-classicann-eu", "profile-classicann-us"), 1);
+        return loadCharacters(token, deadline, List.of("profile-classicann-eu", "profile-classicann-us"), level -> level >= 1);
     }
 
     @Cacheable(cacheNames = "wowCharacters", key = "{#key, 'FOREVER_WSG_TEST'}", sync = true)
     public WowAccountProfile loadForeverTestCharacters(WowCharacterService.CacheKey key, String token, long deadline) {
-        return loadCharacters(token, deadline, FOREVER_NAMESPACES, 1);
+        return loadCharacters(token, deadline, FOREVER_NAMESPACES, level -> level >= 1);
     }
 
     @Cacheable(cacheNames = "wowCharacters", key = "{#key, 'PROFILE_REGIONS'}", sync = true)
     public List<String> loadRegions(WowCharacterService.CacheKey key, String token, long deadline) {
         var namespaces = new ArrayList<>(NAMESPACES);
         namespaces.addAll(List.of("profile-eu", "profile-us"));
-        return loadCharacters(token, deadline, namespaces, 0, false).wowAccounts().stream()
+        return loadCharacters(token, deadline, namespaces, level -> true, false).wowAccounts().stream()
                 .flatMap(account -> account.characters().stream())
                 .map(character -> character.namespace().endsWith("-us") ? "NA" : "EU")
                 .distinct().sorted().toList();
     }
 
-    private WowAccountProfile loadCharacters(String token, long deadline, List<String> namespaces, int minimumLevel) {
-        return loadCharacters(token, deadline, namespaces, minimumLevel, true);
+    private WowAccountProfile loadCharacters(String token, long deadline, List<String> namespaces, java.util.function.IntPredicate includeLevel) {
+        return loadCharacters(token, deadline, namespaces, includeLevel, true);
     }
 
-    private WowAccountProfile loadCharacters(String token, long deadline, List<String> namespaces, int minimumLevel, boolean includeDetails) {
+    private WowAccountProfile loadCharacters(String token, long deadline, List<String> namespaces, java.util.function.IntPredicate includeLevel, boolean includeDetails) {
         if (System.nanoTime() >= deadline) {
             throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "Blizzard character loading timed out");
         }
@@ -129,7 +129,7 @@ public class WowCharacterLoader {
                         throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid response from Blizzard");
                     }
                     var characters = accounts.computeIfAbsent(new RegionalAccount(region(namespace), account.id()), id -> new ArrayList<>());
-                    account.characters().stream().filter(character -> character.level() >= (isForever(namespace) && minimumLevel > 0 ? 1 : minimumLevel))
+                    account.characters().stream().filter(character -> includeLevel.test(character.level()))
                             .map(character -> basicCharacter(character, namespace))
                             .forEach(characters::add);
                 }

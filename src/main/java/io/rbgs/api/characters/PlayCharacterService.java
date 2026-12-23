@@ -54,7 +54,11 @@ public class PlayCharacterService {
                 WHERE p.account_id IN (:accounts)
                 """, Map.of("accounts", accountIds), rows -> {
             Map<UUID, Selected> result = new HashMap<>();
-            while (rows.next()) result.put(rows.getObject("account_id", UUID.class), selected(rows));
+            while (rows.next()) {
+                var choice = selected(rows);
+                if (choice.character() == null || choice.character().level() == WowCharacterService.PLAY_LEVEL)
+                    result.put(rows.getObject("account_id", UUID.class), choice);
+            }
             return result;
         });
     }
@@ -74,7 +78,7 @@ public class PlayCharacterService {
                 .flatMap(account -> account.characters().stream())
                 .filter(c -> Objects.equals(c.namespace(), reference.namespace()) && c.id() == reference.characterId()
                         && c.realm() != null && c.realm().id() == reference.realmId()
-                        && c.level() >= (c.namespace().startsWith("profile-forever-") ? 1 : 60)).toList();
+                        && c.level() == WowCharacterService.PLAY_LEVEL).toList();
         if (matches.size() != 1) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Choose an available character from your Battle.net account");
         var character = matches.getFirst();
         String region = character.namespace().endsWith("-us") ? "NA" : "EU";

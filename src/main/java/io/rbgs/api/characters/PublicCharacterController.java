@@ -83,6 +83,7 @@ public class PublicCharacterController {
             if (summary == null || summary.name() == null || summary.surname() == null
                     || !key.slug().equalsIgnoreCase(summary.name() + "-" + summary.surname()) || summary.level() < 1)
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            if (summary.level() != WowCharacterService.PLAY_LEVEL) return Optional.empty();
             var media = portraits(key, bearer);
             return Optional.of(new Profile(summary.name() + " " + summary.surname(),
                     key.region().equals("eu") ? "EU" : "NA", summary.level(),

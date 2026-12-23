@@ -396,7 +396,7 @@ class WowCharacterServiceTests {
             for (var account : result.wowAccounts()) {
                 assertEquals(7, account.id());
                 var character = account.characters().getFirst();
-                assertEquals(1, character.level());
+                assertEquals(60, character.level());
                 assertEquals("Sw Sw", character.name());
                 assertEquals(6856, character.realm().id());
                 assertEquals("Forever", character.realm().name());
@@ -460,7 +460,7 @@ class WowCharacterServiceTests {
             assertTrue(request.getURI().getQuery().contains("profile-forever-"));
             if (!request.getURI().getPath().equals("/profile/user/wow")) return withResourceNotFound().createResponse(request);
             String region = request.getURI().getHost().startsWith("us.") ? "us" : "eu";
-            return withSuccess(foreverProfile(region), MediaType.APPLICATION_JSON).createResponse(request);
+            return withSuccess(foreverProfile(region).replace("\"level\":60", "\"level\":1"), MediaType.APPLICATION_JSON).createResponse(request);
         });
         var result = service.currentForeverTestCharacters(client(Set.of("wow.profile"), Instant.now().plusSeconds(60)));
         assertEquals(2, result.wowAccounts().size());
@@ -470,7 +470,7 @@ class WowCharacterServiceTests {
     }
 
     @Test
-    void playerCatalogQueriesOnlyForeverAndSortsEachRegionalAccountByDescendingLevel() {
+    void playerCatalogOnlyIncludesLevel60ForeverCharactersInBothRegions() {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
         var service = service(builder);
@@ -480,12 +480,12 @@ class WowCharacterServiceTests {
                     assertTrue(uri.getQuery().contains("profile-forever-"), "Player catalog must never query Classic or retail");
                     if (!uri.getPath().equals("/profile/user/wow")) return withResourceNotFound().createResponse(request);
                     String region = uri.getHost().startsWith("us.") ? "us" : "eu";
-                    return withSuccess(foreverCharacters(region, 5), MediaType.APPLICATION_JSON).createResponse(request);
+                    return withSuccess(foreverCharacters(region, 5).replaceFirst("\"level\":60", "\"level\":59").replaceFirst("\"level\":60", "\"level\":61"), MediaType.APPLICATION_JSON).createResponse(request);
                 });
         var result = service.currentCharacters(client(Set.of("wow.profile"), Instant.now().plusSeconds(60)));
         assertEquals(2, result.wowAccounts().size());
         for (var account : result.wowAccounts()) {
-            assertEquals(List.of(41, 31, 21, 11, 1), account.characters().stream().map(c -> c.level()).toList());
+            assertEquals(List.of(60, 60, 60), account.characters().stream().map(c -> c.level()).toList());
             assertTrue(account.characters().stream().allMatch(c -> c.namespace().startsWith("profile-forever-")));
         }
         assertNotEquals(result.wowAccounts().getFirst().characters().getFirst().namespace(),
@@ -510,13 +510,13 @@ class WowCharacterServiceTests {
         for (int i = 0; i < count; i++) characters.add("""
                 {"id":%d,"name":"Player%d","surname":"Forever","level":%d,
                 "protected_character":{"href":"https://%s.api.blizzard.com/profile/user/wow/protected-character/6856-%d?namespace=profile-forever-%s"}}
-                """.formatted(i + 1, i, i * 10 + 1, region, i + 1, region));
+                """.formatted(i + 1, i, 60, region, i + 1, region));
         return "{\"wow_accounts\":[{\"id\":7,\"characters\":[" + String.join(",", characters) + "]}]}";
     }
 
     private String foreverProfile(String region) {
         return """
-                {"wow_accounts":[{"id":7,"characters":[{"id":42,"name":"Sw","surname":"Sw","level":1,
+                {"wow_accounts":[{"id":7,"characters":[{"id":42,"name":"Sw","surname":"Sw","level":60,
                 "gender":{"type":"FEMALE","name":"Female"},
                 "playable_class":{"id":11,"name":"Druid"},
                 "protected_character":{"href":"https://%s.api.blizzard.com/profile/user/wow/protected-character/6856-42?namespace=profile-forever-%s"}}]}]}
