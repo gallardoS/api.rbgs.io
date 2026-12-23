@@ -261,13 +261,10 @@ public class WowCharacterLoader {
                     .queryParam("namespace", namespace).queryParam("locale", locale(namespace))
                     .build(identity))
                     .headers(headers -> headers.setBearerAuth(token)).retrieve().body(CharacterMedia.class);
-            if (media != null && media.assets() != null) {
-                avatar = media.assets().stream().filter(asset -> "avatar".equals(asset.key()))
-                        .map(CharacterMedia.Asset::value).filter(this::isBlizzardImage).findFirst().orElse(null);
-                if (isForever(namespace)) avatarSd = media.assets().stream().filter(asset -> "avatar-sd".equals(asset.key()))
-                        .map(CharacterMedia.Asset::value).filter(this::isBlizzardImage).findFirst().orElse(null);
-                inset = media.assets().stream().filter(asset -> "inset".equals(asset.key()))
-                        .map(CharacterMedia.Asset::value).filter(this::isBlizzardImage).findFirst().orElse(null);
+            if (media != null) {
+                avatar = media.image("avatar");
+                if (isForever(namespace)) avatarSd = media.image("avatar-sd");
+                inset = media.image("inset");
             }
         } catch (RestClientException | IllegalArgumentException error) {
             // Character media is optional; missing portraits must not hide owned characters.
@@ -291,18 +288,5 @@ public class WowCharacterLoader {
         return new WowAccountProfile.WowCharacter(character.id(), character.name(), character.realm(),
                 character.playableClass(), character.playableRace(), character.faction(), character.level(),
                 avatarSd != null ? avatarSd : avatar, inset, namespace, guild, gender, avatarSd, avatar);
-    }
-
-    private boolean isBlizzardImage(String value) {
-        if (value == null) return false;
-        try {
-            URI uri = URI.create(value);
-            String host = uri.getHost();
-            return "https".equals(uri.getScheme()) && host != null && uri.getUserInfo() == null
-                    && (host.endsWith(".worldofwarcraft.com") || host.endsWith(".blizzard.com")
-                    || host.endsWith(".blizzardstatic.com") || host.endsWith(".battle.net"));
-        } catch (IllegalArgumentException error) {
-            return false;
-        }
     }
 }

@@ -43,17 +43,39 @@ class PublicCharacterControllerTests {
                         {"name":"Ana","surname":"Forever","level":43,"character_class":{"id":8,"name":"Mage"},
                          "race":{"name":"Human"},"gender":{"type":"FEMALE"},"id":1234,"guild":{"name":"Private"}}
                         """, MediaType.APPLICATION_JSON));
+        blizzard.expect(requestTo("https://us.api.blizzard.com/profile/wow/character/ana-forever/character-media?namespace=profile-forever-us&locale=en_US"))
+                .andExpect(header("Authorization", "Bearer test"))
+                .andRespond(withSuccess("""
+                        {"assets":[{"key":"avatar","value":"https://untrusted.example/avatar.jpg"},
+                                   {"key":"avatar","value":"https://render.worldofwarcraft.com/hd.jpg"},
+                                   {"key":"avatar-sd","value":"https://render.worldofwarcraft.com/sd.jpg"}]}
+                        """, MediaType.APPLICATION_JSON));
         blizzard.expect(requestTo("https://eu.api.blizzard.com/profile/wow/character/ana-forever?namespace=profile-forever-eu&locale=en_GB"))
                 .andRespond(withResourceNotFound());
         for (String region : new String[]{"na", "US"}) {
             mvc.perform(get(PublicCharacterController.PATH).param("region", region).param("name", "Ana-Forever"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Ana Forever"))
                     .andExpect(jsonPath("$.region").value("NA")).andExpect(jsonPath("$.playable_class.name").value("Mage"))
+                    .andExpect(jsonPath("$.avatarHdUrl").value("https://render.worldofwarcraft.com/hd.jpg"))
+                    .andExpect(jsonPath("$.avatarSdUrl").value("https://render.worldofwarcraft.com/sd.jpg"))
                     .andExpect(jsonPath("$.id").doesNotExist()).andExpect(jsonPath("$.guild").doesNotExist())
                     .andExpect(jsonPath("$.rating").doesNotExist());
         }
         mvc.perform(get(PublicCharacterController.PATH).param("region", "eu").param("name", "Ana Forever"))
                 .andExpect(status().isNotFound());
+        blizzard.verify();
+    }
+
+    @Test void mediaFailurePreservesPublicProfile() throws Exception {
+        blizzard.expect(requestTo("https://oauth.battle.net/token"))
+                .andRespond(withSuccess("{\"access_token\":\"test\",\"expires_in\":3600}", MediaType.APPLICATION_JSON));
+        blizzard.expect(requestTo("https://eu.api.blizzard.com/profile/wow/character/lz-lz?namespace=profile-forever-eu&locale=en_GB"))
+                .andRespond(withSuccess("{\"name\":\"Lz\",\"surname\":\"Lz\",\"level\":60}", MediaType.APPLICATION_JSON));
+        blizzard.expect(requestTo("https://eu.api.blizzard.com/profile/wow/character/lz-lz/character-media?namespace=profile-forever-eu&locale=en_GB"))
+                .andRespond(withServerError());
+        mvc.perform(get(PublicCharacterController.PATH).param("region", "eu").param("name", "lz-lz"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Lz Lz"))
+                .andExpect(jsonPath("$.avatarHdUrl").doesNotExist()).andExpect(jsonPath("$.avatarSdUrl").doesNotExist());
         blizzard.verify();
     }
 

@@ -29,6 +29,8 @@ paths:
                   playable_class: { type: [object, 'null'] }
                   playable_race: { type: [object, 'null'] }
                   gender: { type: [object, 'null'] }
+                  avatarHdUrl: { type: [string, 'null'], format: uri }
+                  avatarSdUrl: { type: [string, 'null'], format: uri }
         '400': { description: Invalid region or name }
         '404': { description: Character unavailable in the Armory }
         '429': { description: Lookup limit reached }

@@ -3,6 +3,7 @@ package io.rbgs.api.characters;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import io.rbgs.api.characters.dto.CharacterMedia;
 import io.rbgs.api.characters.dto.WowAccountProfile.NamedReference;
 import java.time.Duration;
 import java.time.Instant;
@@ -49,7 +50,8 @@ public class PublicCharacterController {
             @JsonProperty("character_class") NamedReference characterClass, NamedReference race, NamedReference gender) {}
     public record Profile(String name, String region, int level,
             @JsonProperty("playable_class") NamedReference playableClass,
-            @JsonProperty("playable_race") NamedReference playableRace, NamedReference gender) {}
+            @JsonProperty("playable_race") NamedReference playableRace, NamedReference gender,
+            String avatarHdUrl, String avatarSdUrl) {}
 
     @GetMapping(PATH)
     public ResponseEntity<Profile> profile(@RequestParam String region, @RequestParam String name) {
@@ -81,9 +83,11 @@ public class PublicCharacterController {
             if (summary == null || summary.name() == null || summary.surname() == null
                     || !key.slug().equalsIgnoreCase(summary.name() + "-" + summary.surname()) || summary.level() < 1)
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            var media = portraits(key, bearer);
             return Optional.of(new Profile(summary.name() + " " + summary.surname(),
                     key.region().equals("eu") ? "EU" : "NA", summary.level(),
-                    summary.characterClass(), summary.race(), summary.gender()));
+                    summary.characterClass(), summary.race(), summary.gender(),
+                    media.image("avatar"), media.image("avatar-sd")));
         } catch (MissingCharacter missing) {
             return Optional.empty();
         } catch (RestClientResponseException error) {
@@ -92,6 +96,20 @@ public class PublicCharacterController {
         } catch (RestClientException error) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }
+    }
+
+    private CharacterMedia portraits(Key key, String bearer) {
+        try {
+            var media = client.get().uri(builder -> builder.scheme("https").host(key.region() + ".api.blizzard.com")
+                    .path("/profile/wow/character/{slug}/character-media")
+                    .queryParam("namespace", "profile-forever-" + key.region())
+                    .queryParam("locale", key.region().equals("eu") ? "en_GB" : "en_US").build(key.slug()))
+                    .headers(headers -> headers.setBearerAuth(bearer)).retrieve().body(CharacterMedia.class);
+            if (media != null) return media;
+        } catch (RestClientException unavailable) {
+            // A missing portrait should not hide the rest of the profile.
+        }
+        return new CharacterMedia(java.util.List.of());
     }
 
     private static class MissingCharacter extends RuntimeException {}
