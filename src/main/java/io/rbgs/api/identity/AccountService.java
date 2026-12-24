@@ -23,7 +23,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public Account findByIdentity(String issuer, String subject) {
         AccountEntity entity = accounts.findByProviderIssuerAndProviderSubject(issuer, subject).orElseThrow();
-        return new Account(entity.getId(), entity.getDisplayName(), entity.getRegion(), entity.getStatus(), entity.getRole());
+        return new Account(entity.getId(), entity.getDisplayName(), entity.getRegion(), entity.getStatus(), entity.getRole(), entity.isAdditionalTester());
     }
 
     @Transactional(readOnly = true)
@@ -32,6 +32,6 @@ public class AccountService {
             return null;
         }
         Account account = findByIdentity(user.getIdToken().getIssuer().toString(), user.getSubject());
-        return new Profile(account.id(), account.displayName(), account.region(), account.role());
+        return new Profile(account.id(), account.displayName(), account.region(), account.role(), account.additionalTester());
     }
 }

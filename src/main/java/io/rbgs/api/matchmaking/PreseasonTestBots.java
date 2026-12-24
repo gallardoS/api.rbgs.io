@@ -118,7 +118,7 @@ class PreseasonTestBots {
         var now = Instant.now();
         if (!enabled() || !now.isBefore(run.expiresAt())
                 || accountRows.findById(run.owner()).filter(a -> "ACTIVE".equals(a.getStatus())
-                        && AccountAuthorizationManager.allowsRole(a.getRole(), "TESTER")).isEmpty()) {
+                        && AccountAuthorizationManager.allowsRole(a.getRole(), a.isAdditionalTester(), "TESTER")).isEmpty()) {
             retire(run, now);
             return;
         }

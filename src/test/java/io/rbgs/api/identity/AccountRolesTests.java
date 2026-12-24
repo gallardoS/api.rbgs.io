@@ -46,6 +46,19 @@ class AccountRolesTests {
                 .andExpect(status().isForbidden());
         mvc.perform(put(url).with(login).with(csrf()).contentType("application/json").content(grant)).andExpect(status().isNoContent());
         mvc.perform(put(url).with(login).with(csrf()).contentType("application/json").content(grant)).andExpect(status().isConflict());
+        String both = """
+                {"expectedRoles":["MODERATOR"],"roles":["TESTER","MODERATOR"]}
+                """;
+        mvc.perform(put(url).with(login).with(csrf()).contentType("application/json").content(both.replace("TESTER","ADMIN")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(url).with(login).with(csrf()).contentType("application/json").content(both))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(url).with(login).with(csrf()).contentType("application/json").content(both))
+                .andExpect(status().isConflict());
+        mvc.perform(get(path).param("search", subject + "#").with(login)).andExpect(jsonPath("$.items[0].roles[1]").value("TESTER"));
+        mvc.perform(put(url).with(login).with(csrf()).contentType("application/json").content("""
+                {"expectedRoles":["MODERATOR","TESTER"],"roles":["MODERATOR"]}
+                """)).andExpect(status().isNoContent());
         mvc.perform(put(url).with(login).with(csrf()).contentType("application/json")
                 .content("{\"expectedRole\":\"MODERATOR\",\"role\":\"USER\"}")).andExpect(status().isNoContent());
     }

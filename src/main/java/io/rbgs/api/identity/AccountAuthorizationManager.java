@@ -24,8 +24,12 @@ public final class AccountAuthorizationManager implements AuthorizationManager<R
     }
 
     public static boolean allowsRole(String actual, String required) {
+        return allowsRole(actual, false, required);
+    }
+
+    public static boolean allowsRole(String actual, boolean additionalTester, String required) {
         return required == null || required.equals(actual)
-                || "MODERATOR".equals(actual) && "TESTER".equals(required)
+                || additionalTester && "MODERATOR".equals(actual) && "TESTER".equals(required)
                 || "ADMIN".equals(actual) && ("MODERATOR".equals(required) || "TESTER".equals(required));
     }
 
@@ -48,7 +52,7 @@ public final class AccountAuthorizationManager implements AuthorizationManager<R
         try {
             Account account = service.findByIdentity(user.getIdToken().getIssuer().toString(), user.getSubject());
             return new AuthorizationDecision(account != null && "ACTIVE".equals(account.status())
-                    && allowsRole(account.role(), requiredRole));
+                    && allowsRole(account.role(), account.additionalTester(), requiredRole));
         } catch (NoSuchElementException missingAccount) {
             return new AuthorizationDecision(false);
         }

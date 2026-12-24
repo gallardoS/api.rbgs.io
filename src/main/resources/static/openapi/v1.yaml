@@ -1608,7 +1608,7 @@ paths:
         '403': { description: Administrator access required }
   /moderation/accounts/{id}/role:
     put:
-      summary: Change a non-admin account role (active ADMIN and CSRF required)
+      summary: Change non-admin account roles (active ADMIN and CSRF required)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1617,8 +1617,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [role, expectedRole]
+              oneOf:
+                - required: [roles, expectedRoles]
+                - required: [role, expectedRole]
               properties:
+                roles: { $ref: '#/components/schemas/EditableAccountRoles' }
+                expectedRoles: { $ref: '#/components/schemas/EditableAccountRoles' }
                 role: { type: string, enum: [USER, TESTER, MODERATOR] }
                 expectedRole: { type: string, enum: [USER, TESTER, MODERATOR] }
       responses:
@@ -3348,9 +3352,19 @@ components:
         top: { type: integer, minimum: 20, maximum: 80 }
         bottom: { type: integer, minimum: 20, maximum: 80 }
         last: { type: integer, minimum: 40, maximum: 100 }
+    EditableAccountRoles:
+      type: array
+      description: Assign TESTER and MODERATOR independently. Use USER alone to remove both.
+      minItems: 1
+      maxItems: 2
+      uniqueItems: true
+      items: { type: string, enum: [USER, TESTER, MODERATOR] }
+      not:
+        minItems: 2
+        contains: { const: USER }
     Profile:
       type: object
-      required: [id, displayName, region, role]
+      required: [id, displayName, region, role, roles]
       properties:
         id:
           type: string
@@ -3363,6 +3377,12 @@ components:
         role:
           type: string
           enum: [USER, TESTER, MODERATOR, ADMIN]
+          description: Primary role for compatibility. Combined assignments use MODERATOR.
+        roles:
+          description: Assigned roles. ADMIN includes all permissions.
+          oneOf:
+            - { $ref: '#/components/schemas/EditableAccountRoles' }
+            - { const: [ADMIN] }
     Problem:
       type: object
       required: [type, title, status]

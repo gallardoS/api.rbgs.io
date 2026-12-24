@@ -102,9 +102,16 @@ class AccountSessionAuthorizationTests {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.waiting").value(20));
             mvc.perform(get(MODERATION).cookie(session)).andExpect(status().isForbidden());
             database.update("UPDATE rbgs.accounts SET account_role = 'MODERATOR' WHERE id = ?", account.id());
+            mvc.perform(get(queue).param("scenario", "NORMAL").cookie(session)).andExpect(status().isForbidden());
+            mvc.perform(get(bots).cookie(session)).andExpect(status().isForbidden());
+            mvc.perform(get(MODERATION).cookie(session)).andExpect(status().isOk());
+            database.update("UPDATE rbgs.accounts SET additional_tester=true WHERE id=?", account.id());
+            mvc.perform(get("/api/v1/auth/me").cookie(session)).andExpect(jsonPath("$.roles[0]").value("MODERATOR"))
+                    .andExpect(jsonPath("$.roles[1]").value("TESTER"));
+            mvc.perform(get(bots).cookie(session)).andExpect(status().isOk());
             mvc.perform(get(queue).param("scenario", "NORMAL").cookie(session)).andExpect(status().isOk());
             mvc.perform(get(MODERATION).cookie(session)).andExpect(status().isOk());
-            database.update("UPDATE rbgs.accounts SET account_role = 'ADMIN' WHERE id = ?", account.id());
+            database.update("UPDATE rbgs.accounts SET account_role = 'ADMIN', additional_tester=false WHERE id = ?", account.id());
             mvc.perform(get(queue).param("scenario", "NORMAL").cookie(session)).andExpect(status().isOk());
             mvc.perform(get(MODERATION).cookie(session)).andExpect(status().isOk());
         } finally {

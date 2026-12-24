@@ -29,6 +29,8 @@ public class AccountEntity {
     private String status;
     @Column(name = "account_role", nullable = false, length = 16)
     private String role;
+    @Column(name = "additional_tester", nullable = false)
+    private boolean additionalTester;
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
     @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
