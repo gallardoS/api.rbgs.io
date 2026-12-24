@@ -90,6 +90,7 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/v1/groups/**", "/api/v1/me/group", "/api/v1/me/group-events", "/api/v1/me/group-invitations/**", "/api/v1/characters/me", "/api/v1/play/context", "/api/v1/me/selection", "/api/v1/me/premade-selection", "/api/v1/me/play-character", "/api/v1/device-pairings/approve", "/api/v1/device-pairings/browser/**", "/api/v1/device-launches", "/api/v1/device-launches/*", "/api/v1/devices/**").access(new AccountAuthorizationManager(accountServices, null, false))
                 .requestMatchers("/api/v1/characters/regions").access(new AccountAuthorizationManager(accountServices, null, false))
                 .requestMatchers("/api/v1/tester/**").access(new AccountAuthorizationManager(accountServices, "TESTER", false))
+                .requestMatchers("/api/v1/moderation/accounts", "/api/v1/moderation/accounts/**").access(new AccountAuthorizationManager(accountServices, "ADMIN", false))
                 .requestMatchers("/api/v1/moderation/**").access(new AccountAuthorizationManager(accountServices, "MODERATOR", false))
                 .anyRequest().denyAll();
         });

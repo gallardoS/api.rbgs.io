@@ -1523,6 +1523,109 @@ paths:
         '404': { description: 'No matching match/conversation pair' }
         '409': { description: 'Stale/closed conversation or cancelled match' }
         '429': { description: 'Message rate limit reached' }
+  /moderation/layout:
+    get:
+      summary: Read the current moderator's layout for their current role
+      responses:
+        '200':
+          description: Saved layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModeratorLayout' }
+        '204': { description: Use the default layout }
+        '403': { description: Moderator access required }
+    put:
+      summary: Save the authenticated moderator's layout using CSRF protection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModeratorLayout' }
+      responses:
+        '204': { description: Layout saved }
+        '400': { description: Invalid panel set or dimensions }
+        '403': { description: Moderator access and CSRF required }
+  /moderation/activity:
+    get:
+      summary: Current web presence and waiting players for moderators
+      description: Requires an active MODERATOR or ADMIN. Counts distinct active Battle.net accounts with a valid web session and a browser heartbeat in the last 30 seconds. Companion connectivity uses a 45-second heartbeat. Only waiting Forever tickets are included. Bots and simulations are excluded.
+      responses:
+        '200':
+          description: Current activity ordered by BattleTag for presence and admission time for queues
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [at, online, waiting]
+                properties:
+                  at: { type: string, format: date-time }
+                  online:
+                    type: array
+                    items:
+                      type: object
+                      required: [battleTag, region, companion]
+                      properties:
+                        battleTag: { type: string }
+                        region: { type: string }
+                        companion: { type: string, enum: [CONNECTED, OFFLINE, UNLINKED] }
+                  waiting:
+                    type: array
+                    items:
+                      type: object
+                      required: [battleTag, character, realm, region, queue, role, characterClass, enteredAt]
+                      properties:
+                        battleTag: { type: string }
+                        character: { type: string }
+                        realm: { type: string }
+                        region: { type: string }
+                        queue: { type: string, enum: [SOLO, PREMADE] }
+                        role: { type: string }
+                        characterClass: { type: string }
+                        enteredAt: { type: string, format: date-time }
+                        groupNumber: { type: [integer, 'null'], description: Group number within this response only }
+        '401': { description: Sign-in required }
+        '403': { description: Moderator access required }
+  /moderation/accounts:
+    get:
+      summary: Search registered Battle.net accounts (active ADMIN only)
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Accounts ordered by BattleTag and ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 20
+                    items: { $ref: '#/components/schemas/Profile' }
+                  hasMore: { type: boolean }
+        '403': { description: Administrator access required }
+  /moderation/accounts/{id}/role:
+    put:
+      summary: Change a non-admin account role (active ADMIN and CSRF required)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, expectedRole]
+              properties:
+                role: { type: string, enum: [USER, TESTER, MODERATOR] }
+                expectedRole: { type: string, enum: [USER, TESTER, MODERATOR] }
+      responses:
+        '204': { description: Role updated }
+        '400': { description: Unsupported role }
+        '403': { description: Access denied }
+        '409': { description: Account unavailable or role changed }
   /moderation/matches:
     get:
       operationId: listModerationMatches
@@ -3230,6 +3333,21 @@ components:
           type: [string, 'null']
         type:
           type: [string, 'null']
+    ModeratorLayout:
+      type: object
+      description: Ordered left to right with two panels on top. Only admins have the users panel. Splits are percentages from the top or left. Each panel occupies at least 20 percent of the width. Last is 100 for moderators and at most 80 for admins.
+      required: [order, row, top, bottom, last]
+      properties:
+        order:
+          type: array
+          uniqueItems: true
+          minItems: 4
+          maxItems: 5
+          items: { type: string, enum: [feed, online, tests, users, queue] }
+        row: { type: integer, minimum: 25, maximum: 75 }
+        top: { type: integer, minimum: 20, maximum: 80 }
+        bottom: { type: integer, minimum: 20, maximum: 80 }
+        last: { type: integer, minimum: 40, maximum: 100 }
     Profile:
       type: object
       required: [id, displayName, region, role]
@@ -3244,7 +3362,7 @@ components:
           const: EU
         role:
           type: string
-          enum: [USER, MODERATOR]
+          enum: [USER, TESTER, MODERATOR, ADMIN]
     Problem:
       type: object
       required: [type, title, status]
